@@ -1,0 +1,19 @@
+{
+  "name": "matecheck",
+  "version": "1.0.0",
+  "description": "MateCheck — Bilingual (AR/EN) Chess Referee, Stockfish Analyzer, Trainer & Clock PWA + Android APK",
+  "private": true,
+  "scripts": {
+    "dev": "python -m http.server 8080 -d www",
+    "cap:add": "npx cap add android",
+    "cap:sync": "npx cap sync android",
+    "cap:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2"
+  }
+}
