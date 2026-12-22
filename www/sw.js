@@ -1,4 +1,4 @@
-const CACHE_NAME = 'matecheck-v1.0.3';
+const CACHE_NAME = 'matecheck-v1.0.4';
 const APP_SHELL = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const APP_SHELL = [
   './js/chess/fenValidator.js',
   './js/chess/stockfishManager.js',
   './js/chess/fx.js',
+  './js/chess/onlineApi.js',
   './js/components/board.js',
   './js/data/puzzles.js',
   './js/data/openings.js',

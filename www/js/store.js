@@ -5,6 +5,7 @@ const MAX_HISTORY = 15;
 export const store = {
   analyzerFen: START_FEN,
   analyzerCustomEdited: false,
+  pendingPgn: null,
   lastAnalysis: null,
   activeSection: 'analyzer',
   puzzleStats: { solved: 0, attempts: 0 }

@@ -4,6 +4,7 @@ import { store, START_FEN, addHistoryItem, showToast } from '../store.js';
 import { fenToBoardArray, boardArrayToPlacement, getPieceSvg } from '../chess/pieces.js';
 import { validateAndFixFen } from '../chess/fenValidator.js';
 import { sharedEngine } from '../chess/stockfishManager.js';
+import { fetchLichessMasters } from '../chess/onlineApi.js';
 import { renderChessBoard } from '../components/board.js';
 
 const PALETTE = ['K', 'Q', 'R', 'B', 'N', 'P', 'k', 'q', 'r', 'b', 'n', 'p'];
@@ -165,9 +166,11 @@ export function render(container) {
 
         <div class="btn-row" style="margin-top:12px">
           <button type="button" id="copy-fen-btn" class="btn btn-outline btn-sm">${t('copyFen')}</button>
+          <button type="button" id="masters-btn" class="btn btn-gold btn-sm">${t('mastersBtn')}</button>
           <a id="lichess-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">${t('analyzeLichess')}</a>
           <button type="button" id="chesscom-btn" class="btn btn-outline btn-sm">${t('analyzeChessCom')}</button>
         </div>
+        <div id="masters-box" class="diag-drawer hidden" style="margin-top:10px;"></div>
       </div>
 
       <!-- Column 3: Desktop Pro Studio (FEN input, PGN Game Stepper, Photo Reference) -->
@@ -660,6 +663,30 @@ export function render(container) {
     window.open('https://www.chess.com/analysis', '_blank', 'noopener,noreferrer');
   });
 
+  container.querySelector('#masters-btn').addEventListener('click', async () => {
+    const mastersBox = container.querySelector('#masters-box');
+    mastersBox.classList.remove('hidden');
+    mastersBox.textContent = t('loadingOnline');
+    try {
+      const data = await fetchLichessMasters(store.analyzerFen);
+      if (!data.moves.length) {
+        mastersBox.textContent = t('mastersEmpty');
+        return;
+      }
+      mastersBox.innerHTML = `
+        ${data.opening ? `<div style="font-weight:700; color:var(--gold); margin-bottom:6px;">${data.opening}</div>` : ''}
+        ${data.moves.map((m) => `
+          <div class="mono" style="display:flex; justify-content:space-between; font-size:0.78rem; padding:2px 0;">
+            <span><strong>${m.san}</strong> (${m.total})</span>
+            <span>W ${m.whitePct}% • D ${m.drawPct}% • B ${m.blackPct}%</span>
+          </div>
+        `).join('')}
+      `;
+    } catch {
+      mastersBox.textContent = t('onlineErr');
+    }
+  });
+
   // PC Keyboard Shortcuts
   const onKeyDown = (e) => {
     const tag = (e.target?.tagName || '').toLowerCase();
@@ -682,6 +709,12 @@ export function render(container) {
 
   renderPalette();
   refreshValidationAndBoard();
+
+  if (store.pendingPgn) {
+    container.querySelector('#pgn-input').value = store.pendingPgn;
+    store.pendingPgn = null;
+    container.querySelector('#load-pgn-btn').click();
+  }
 
   return () => {
     window.removeEventListener('keydown', onKeyDown);

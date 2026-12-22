@@ -163,7 +163,18 @@ export const translations = {
     coordDone: 'انتهى الوقت! نتيجتك:',
     trapsTitle: 'أشهر أفخاخ الشطرنج',
     immortalsTitle: 'مباريات خالدة للتحليل',
-    copyPgnGoAnalyzer: 'نسخ PGN وفتح المحلل'
+    copyPgnGoAnalyzer: 'نسخ PGN وفتح المحلل',
+    mastersBtn: 'مستكشف الأساتذة (Lichess)',
+    mastersEmpty: 'لا توجد مباريات أساتذة لهذه الوضعية.',
+    onlineHubTitle: 'ربط Lichess و Chess.com المباشر',
+    dailyLichessBtn: 'لغز اليوم (Lichess)',
+    dailyChessComBtn: 'لغز اليوم (Chess.com)',
+    fetchGamesTitle: 'جلب آخر مباريات لاعب',
+    usernamePlaceholder: 'اسم المستخدم (مثال: Hikaru أو DrNykterstein)',
+    fetchGamesBtn: 'جلب المباريات',
+    analyzeGameBtn: 'تحليل في المحلل',
+    loadingOnline: 'جاري الجلب من الخادم...',
+    onlineErr: 'تعذر الاتصال أو اسم المستخدم غير موجود.'
   },
   en: {
     appSubtitle: 'Chess Referee & Analyzer',
@@ -319,7 +330,18 @@ export const translations = {
     coordDone: 'Time up! Score:',
     trapsTitle: 'Famous Chess Traps',
     immortalsTitle: 'Immortal Games',
-    copyPgnGoAnalyzer: 'Copy PGN & Open Analyzer'
+    copyPgnGoAnalyzer: 'Copy PGN & Open Analyzer',
+    mastersBtn: 'Lichess Masters DB',
+    mastersEmpty: 'No master games found for this position.',
+    onlineHubTitle: 'Lichess & Chess.com Live Hub',
+    dailyLichessBtn: 'Lichess Daily Puzzle',
+    dailyChessComBtn: 'Chess.com Daily Puzzle',
+    fetchGamesTitle: 'Import Player’s Recent Games',
+    usernamePlaceholder: 'Username (e.g. Hikaru or DrNykterstein)',
+    fetchGamesBtn: 'Fetch Games',
+    analyzeGameBtn: 'Analyze Game',
+    loadingOnline: 'Fetching from server...',
+    onlineErr: 'Could not fetch or user not found.'
   }
 };
 
