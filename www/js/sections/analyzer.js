@@ -19,7 +19,6 @@ function getEvalPercent(scoreType, scoreValue) {
   if (scoreType === 'mate') {
     return scoreValue > 0 ? 96 : 4;
   }
-  // Smooth sigmoid mapping centipawns [-800..800] -> [6..94]
   const clamped = Math.max(-1000, Math.min(1000, scoreValue));
   const pct = 50 + 44 * Math.tanh(clamped / 350);
   return Math.round(pct);
@@ -67,16 +66,19 @@ function explainMove(fen, uci, san, scoreType, scoreValue) {
 
 export function render(container) {
   let flipped = false;
-  let editMode = 'move'; // 'move' | 'place' | 'erase'
+  let editMode = 'move';
   let activePiece = 'Q';
   let selectedSquare = null;
   let showDiagnostics = false;
-  let explicitCastling = null; // null => auto '-' on custom edit
+  let explicitCastling = null;
   let photoUrl = null;
   let engineResult = null;
-  let engineStatus = t('engineReady');
-  let engineError = null;
+  let engineDepth = 14;
   let isAnalyzing = false;
+
+  // PGN replay state
+  let pgnHistory = []; // [{ fen, san }]
+  let pgnCursor = -1;
 
   container.innerHTML = `
     <div class="section-header">
@@ -84,8 +86,8 @@ export function render(container) {
       <p class="section-desc">${t('analyzerDesc')}</p>
     </div>
 
-    <div class="grid-2">
-      <!-- Left: Board + Eval Bar + Editor Controls -->
+    <div class="grid-pro">
+      <!-- Column 1: Board + Eval Bar + Editor Controls -->
       <div class="card">
         <div class="board-stage">
           <div class="eval-bar-wrap" aria-label="${t('evaluation')}">
@@ -122,47 +124,86 @@ export function render(container) {
           <label><input type="checkbox" class="castle-chk" value="q" /> q</label>
         </div>
 
-        <!-- Photo Upload Reference -->
+        <div style="margin-top:10px; font-size:0.74rem; color:var(--text-muted);">${t('shortcutsHint')}</div>
+      </div>
+
+      <!-- Column 2: Verdict, Stockfish Multi-PV Engine, Diagnostics, External Links -->
+      <div class="card">
+        <div class="card-title">
+          <span id="verdict-badge" class="badge badge-info">${t('verdictPlaying')}</span>
+          <span id="engine-meta" class="mono" style="font-size:0.78rem; color:var(--text-secondary)"></span>
+        </div>
+
+        <div class="btn-row" style="margin-bottom:12px; align-items:center;">
+          <button type="button" id="analyze-btn" class="btn btn-primary">${t('analyzeNow')}</button>
+          <button type="button" id="stop-btn" class="btn btn-danger hidden">${t('stopAnalysis')}</button>
+          <select id="depth-select" class="select" style="width:auto; min-width:110px;" aria-label="${t('engineDepth')}">
+            <option value="10">${t('engineDepth')} 10</option>
+            <option value="14" selected>${t('engineDepth')} 14</option>
+            <option value="16">${t('engineDepth')} 16</option>
+            <option value="18">${t('engineDepth')} 18</option>
+          </select>
+          <button type="button" id="diag-toggle-btn" class="btn btn-outline btn-sm">${t('toggleDiagnostics')}</button>
+        </div>
+
+        <div id="engine-status-text" style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:10px">${t('engineReady')}</div>
+        <div id="engine-error-box" class="diag-drawer invalid hidden"></div>
+
+        <div id="analysis-result" class="hidden" style="padding:10px; background:var(--bg-secondary); border-radius:var(--radius-md); border:1px solid var(--border-subtle);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span><strong>${t('bestMove')}:</strong> <span id="best-move-text" class="mono" style="color:var(--gold); font-weight:800;"></span></span>
+            <span><strong>${t('evaluation')}:</strong> <span id="score-text" class="mono" style="color:var(--accent); font-weight:800;"></span></span>
+          </div>
+          <p id="why-move-text" style="margin:0 0 8px; font-size:0.84rem; color:var(--text-secondary);"></p>
+          <div id="multipv-box" style="border-top:1px solid var(--border-subtle); padding-top:8px;">
+            <div style="font-size:0.76rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">${t('multiPvLines')}</div>
+            <div id="multipv-list" style="display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+        </div>
+
+        <div id="diagnostics-drawer" class="diag-drawer hidden"></div>
+
+        <div class="btn-row" style="margin-top:12px">
+          <button type="button" id="copy-fen-btn" class="btn btn-outline btn-sm">${t('copyFen')}</button>
+          <a id="lichess-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">${t('analyzeLichess')}</a>
+          <button type="button" id="chesscom-btn" class="btn btn-outline btn-sm">${t('analyzeChessCom')}</button>
+        </div>
+      </div>
+
+      <!-- Column 3: Desktop Pro Studio (FEN input, PGN Game Stepper, Photo Reference) -->
+      <div class="card">
+        <div class="form-row">
+          <label class="form-label" for="fen-input">FEN</label>
+          <div style="display:flex; gap:6px;">
+            <input id="fen-input" type="text" class="input mono" placeholder="${t('pasteFenPlaceholder')}" />
+            <button type="button" id="load-fen-btn" class="btn btn-outline btn-sm" style="white-space:nowrap">${t('loadFenBtn')}</button>
+          </div>
+        </div>
+
+        <div class="form-row" style="margin-top:12px">
+          <label class="form-label" for="pgn-input">${t('pgnImportExport')}</label>
+          <textarea id="pgn-input" rows="3" class="input mono" placeholder="${t('pastePgnPlaceholder')}"></textarea>
+          <div class="btn-row">
+            <button type="button" id="load-pgn-btn" class="btn btn-primary btn-sm">${t('loadPgnBtn')}</button>
+            <button type="button" id="export-pgn-btn" class="btn btn-outline btn-sm">${t('exportPgnBtn')}</button>
+          </div>
+          <div id="pgn-stepper" class="hidden" style="margin-top:6px;">
+            <div class="btn-row" style="direction:ltr; justify-content:center;">
+              <button type="button" id="pgn-first" class="btn btn-ghost btn-sm">|&lt;</button>
+              <button type="button" id="pgn-prev" class="btn btn-ghost btn-sm">&lt;</button>
+              <span id="pgn-pos-label" class="mono" style="align-self:center; font-size:0.8rem;">0/0</span>
+              <button type="button" id="pgn-next" class="btn btn-ghost btn-sm">&gt;</button>
+              <button type="button" id="pgn-last" class="btn btn-ghost btn-sm">&gt;|</button>
+            </div>
+            <div id="pgn-moves-list" class="move-list" style="margin-top:6px;"></div>
+          </div>
+        </div>
+
         <div class="form-row" style="margin-top:12px">
           <label class="form-label" for="photo-upload">${t('uploadPhoto')}</label>
           <input id="photo-upload" type="file" accept="image/*" class="input" />
           <small style="color:var(--text-muted); font-size:0.75rem">${t('photoHint')}</small>
           <img id="photo-preview" class="photo-preview hidden" alt="Board Photo" />
-        </div>
-      </div>
-
-      <!-- Right: Verdict, Stockfish Engine, Diagnostics, External Links -->
-      <div>
-        <div class="card">
-          <div class="card-title">
-            <span id="verdict-badge" class="badge badge-info">${t('verdictPlaying')}</span>
-            <span id="engine-meta" class="mono" style="font-size:0.78rem; color:var(--text-secondary)"></span>
-          </div>
-
-          <div class="btn-row" style="margin-bottom:12px">
-            <button type="button" id="analyze-btn" class="btn btn-primary">${t('analyzeNow')}</button>
-            <button type="button" id="stop-btn" class="btn btn-danger hidden">${t('stopAnalysis')}</button>
-            <button type="button" id="diag-toggle-btn" class="btn btn-outline btn-sm">${t('toggleDiagnostics')}</button>
-          </div>
-
-          <div id="engine-status-text" style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:10px">${engineStatus}</div>
-          <div id="engine-error-box" class="diag-drawer invalid hidden"></div>
-
-          <div id="analysis-result" class="hidden" style="padding:10px; background:var(--bg-secondary); border-radius:var(--radius-md); border:1px solid var(--border-subtle);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <span><strong>${t('bestMove')}:</strong> <span id="best-move-text" class="mono" style="color:var(--gold); font-weight:800;"></span></span>
-              <span><strong>${t('evaluation')}:</strong> <span id="score-text" class="mono" style="color:var(--accent); font-weight:800;"></span></span>
-            </div>
-            <p id="why-move-text" style="margin:0; font-size:0.84rem; color:var(--text-secondary);"></p>
-          </div>
-
-          <div id="diagnostics-drawer" class="diag-drawer hidden"></div>
-
-          <div class="btn-row" style="margin-top:12px">
-            <button type="button" id="copy-fen-btn" class="btn btn-outline btn-sm">${t('copyFen')}</button>
-            <a id="lichess-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">${t('analyzeLichess')}</a>
-            <button type="button" id="chesscom-btn" class="btn btn-outline btn-sm">${t('analyzeChessCom')}</button>
-          </div>
         </div>
       </div>
     </div>
@@ -178,6 +219,8 @@ export function render(container) {
   const errorBox = container.querySelector('#engine-error-box');
   const resultBox = container.querySelector('#analysis-result');
   const engineMeta = container.querySelector('#engine-meta');
+  const multiPvList = container.querySelector('#multipv-list');
+  const fenInput = container.querySelector('#fen-input');
 
   function renderPalette() {
     paletteEl.innerHTML = '';
@@ -221,10 +264,26 @@ export function render(container) {
   }
 
   function syncCastlingCheckboxes(fen) {
-    const castlingPart = (fen.split(' ')[2] || '-');
+    const castlingPart = fen.split(' ')[2] || '-';
     container.querySelectorAll('.castle-chk').forEach((chk) => {
       chk.checked = castlingPart.includes(chk.value);
     });
+  }
+
+  function renderMultiPvLines(lines = []) {
+    multiPvList.innerHTML = '';
+    for (const line of lines.slice(0, 3)) {
+      const row = document.createElement('div');
+      row.className = 'mono';
+      row.style.fontSize = '0.77rem';
+      row.style.display = 'flex';
+      row.style.gap = '8px';
+      row.innerHTML = `
+        <span style="color:var(--gold); font-weight:700; min-width:52px;">${formatScore(line.scoreType, line.scoreValue)}</span>
+        <span style="color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${line.pvSan || line.san || ''}</span>
+      `;
+      multiPvList.appendChild(row);
+    }
   }
 
   function refreshValidationAndBoard() {
@@ -237,14 +296,13 @@ export function render(container) {
       store.analyzerFen = validation.fen;
     }
 
-    // Update turn buttons
+    fenInput.value = store.analyzerFen;
     const currentTurn = validation.detectedTurn || 'w';
     container.querySelector('#turn-w').className = `btn btn-sm ${currentTurn === 'w' ? 'btn-primary' : 'btn-outline'}`;
     container.querySelector('#turn-b').className = `btn btn-sm ${currentTurn === 'b' ? 'btn-primary' : 'btn-outline'}`;
     syncCastlingCheckboxes(store.analyzerFen);
     updateExternalLinks(store.analyzerFen);
 
-    // Verdict badge
     verdictBadge.className = 'badge ';
     if (!validation.valid) {
       verdictBadge.classList.add('badge-danger');
@@ -266,7 +324,6 @@ export function render(container) {
       verdictBadge.textContent = t('verdictPlaying');
     }
 
-    // Diagnostics drawer (only visible when invalid or toggled)
     const shouldShowDiag = !validation.valid || showDiagnostics;
     diagDrawer.classList.toggle('hidden', !shouldShowDiag);
     diagDrawer.classList.toggle('invalid', !validation.valid);
@@ -276,7 +333,6 @@ export function render(container) {
       <div><strong>${t('reason')}:</strong> ${validation.reason}</div>
     `;
 
-    // Find king in check for highlight
     let checkSquare = null;
     if (validation.valid && validation.inCheck) {
       const boardArr = fenToBoardArray(store.analyzerFen);
@@ -340,7 +396,6 @@ export function render(container) {
       applyBoardMutation((arr) => { arr[r][c] = activePiece; });
       return;
     }
-    // Move mode
     if (!selectedSquare) {
       if (piece) {
         selectedSquare = sqName;
@@ -354,6 +409,22 @@ export function render(container) {
       selectedSquare = null;
       handlePieceDrop(from, sqName);
     }
+  }
+
+  function stepPgn(idx) {
+    if (pgnHistory.length === 0) return;
+    pgnCursor = Math.max(-1, Math.min(pgnHistory.length - 1, idx));
+    store.analyzerFen = pgnCursor === -1 ? START_FEN : pgnHistory[pgnCursor].fen;
+    store.analyzerCustomEdited = false;
+    explicitCastling = null;
+    engineResult = null;
+    resultBox.classList.add('hidden');
+    container.querySelector('#pgn-pos-label').textContent = `${pgnCursor + 1}/${pgnHistory.length}`;
+    container.querySelectorAll('.pgn-chip').forEach((chip, i) => {
+      chip.style.background = i === pgnCursor ? 'var(--accent-soft)' : 'var(--bg-elevated)';
+      chip.style.color = i === pgnCursor ? 'var(--accent)' : 'inherit';
+    });
+    refreshValidationAndBoard();
   }
 
   async function runEngineAnalysis() {
@@ -379,13 +450,18 @@ export function render(container) {
 
     try {
       const res = await sharedEngine.analyze(validation.fen, {
-        depth: 13,
-        movetime: 4500,
+        depth: engineDepth,
+        movetime: engineDepth >= 16 ? 7000 : 4800,
+        multiPv: 3,
         onInfo: (info) => {
           engineMeta.textContent = `${t('depth')} ${info.depth} • ${info.nps} ${t('nps')}`;
           const pct = getEvalPercent(info.scoreType, info.scoreValue);
           container.querySelector('#eval-black').style.height = `${100 - pct}%`;
           container.querySelector('#eval-label-top').textContent = formatScore(info.scoreType, info.scoreValue);
+          if (info.lines?.length) {
+            renderMultiPvLines(info.lines);
+            resultBox.classList.remove('hidden');
+          }
         }
       });
 
@@ -396,6 +472,7 @@ export function render(container) {
       container.querySelector('#best-move-text').textContent = res.san ? `${res.san} (${res.uci})` : '-';
       container.querySelector('#score-text').textContent = scoreFormatted;
       container.querySelector('#why-move-text').textContent = explanation;
+      if (res.lines?.length) renderMultiPvLines(res.lines);
       resultBox.classList.remove('hidden');
       statusText.textContent = t('engineReady');
       analyzeBtn.textContent = t('reanalyze');
@@ -421,7 +498,7 @@ export function render(container) {
     }
   }
 
-  // Event listeners
+  // Event bindings
   container.querySelectorAll('[data-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       editMode = btn.dataset.mode;
@@ -429,6 +506,10 @@ export function render(container) {
       updateModeButtons();
       renderPalette();
     });
+  });
+
+  container.querySelector('#depth-select').addEventListener('change', (e) => {
+    engineDepth = Number(e.target.value) || 14;
   });
 
   container.querySelector('#flip-btn').addEventListener('click', () => {
@@ -482,6 +563,62 @@ export function render(container) {
     });
   });
 
+  container.querySelector('#load-fen-btn').addEventListener('click', () => {
+    const raw = fenInput.value.trim();
+    if (!raw) return;
+    store.analyzerFen = raw;
+    store.analyzerCustomEdited = false;
+    explicitCastling = null;
+    engineResult = null;
+    resultBox.classList.add('hidden');
+    refreshValidationAndBoard();
+  });
+
+  container.querySelector('#load-pgn-btn').addEventListener('click', () => {
+    const raw = container.querySelector('#pgn-input').value.trim();
+    if (!raw) return;
+    try {
+      const c = new Chess();
+      c.loadPgn(raw);
+      const verbose = c.history({ verbose: true });
+      const replay = new Chess();
+      pgnHistory = verbose.map((m) => {
+        replay.move(m);
+        return { fen: replay.fen(), san: m.san };
+      });
+      const listEl = container.querySelector('#pgn-moves-list');
+      listEl.innerHTML = '';
+      pgnHistory.forEach((item, idx) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'move-chip pgn-chip';
+        chip.style.border = 'none';
+        chip.style.cursor = 'pointer';
+        const prefix = idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}.` : '';
+        chip.textContent = `${prefix}${item.san}`;
+        chip.addEventListener('click', () => stepPgn(idx));
+        listEl.appendChild(chip);
+      });
+      container.querySelector('#pgn-stepper').classList.remove('hidden');
+      stepPgn(pgnHistory.length - 1);
+      showToast(t('pgnLoaded', { n: pgnHistory.length }));
+    } catch {
+      showToast(t('pgnInvalid'));
+    }
+  });
+
+  container.querySelector('#export-pgn-btn').addEventListener('click', async () => {
+    const movesText = pgnHistory.map((m, i) => (i % 2 === 0 ? `${Math.floor(i / 2) + 1}. ${m.san}` : m.san)).join(' ');
+    const out = movesText || `[FEN "${store.analyzerFen}"]`;
+    await navigator.clipboard?.writeText(out).catch(() => {});
+    showToast(t('pgnCopied'));
+  });
+
+  container.querySelector('#pgn-first').addEventListener('click', () => stepPgn(-1));
+  container.querySelector('#pgn-prev').addEventListener('click', () => stepPgn(pgnCursor - 1));
+  container.querySelector('#pgn-next').addEventListener('click', () => stepPgn(pgnCursor + 1));
+  container.querySelector('#pgn-last').addEventListener('click', () => stepPgn(pgnHistory.length - 1));
+
   container.querySelector('#photo-upload').addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -490,7 +627,6 @@ export function render(container) {
     const img = container.querySelector('#photo-preview');
     img.src = photoUrl;
     img.classList.remove('hidden');
-    // Default castling rights to '-' on photo workflow
     explicitCastling = '-';
     store.analyzerCustomEdited = true;
     const parts = store.analyzerFen.split(' ');
@@ -524,6 +660,30 @@ export function render(container) {
     window.open('https://www.chess.com/analysis', '_blank', 'noopener,noreferrer');
   });
 
+  // PC Keyboard Shortcuts
+  const onKeyDown = (e) => {
+    const tag = (e.target?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (e.key === 'f' || e.key === 'F') {
+      flipped = !flipped;
+      refreshValidationAndBoard();
+    } else if (e.key === 'Escape') {
+      selectedSquare = null;
+      refreshValidationAndBoard();
+    } else if (e.key === 'ArrowLeft' && pgnHistory.length > 0) {
+      e.preventDefault();
+      stepPgn(pgnCursor - 1);
+    } else if (e.key === 'ArrowRight' && pgnHistory.length > 0) {
+      e.preventDefault();
+      stepPgn(pgnCursor + 1);
+    }
+  };
+  window.addEventListener('keydown', onKeyDown);
+
   renderPalette();
   refreshValidationAndBoard();
+
+  return () => {
+    window.removeEventListener('keydown', onKeyDown);
+  };
 }

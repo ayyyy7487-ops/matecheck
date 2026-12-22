@@ -1,0 +1,42 @@
+{
+  "name": "matecheck-desktop",
+  "version": "1.0.0",
+  "description": "MateCheck Desktop Pro — Chess Referee, Stockfish Multi-PV Analyzer, Trainer & Clock",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis portable",
+    "build:linux": "electron-builder --linux AppImage",
+    "build:mac": "electron-builder --mac dmg"
+  },
+  "build": {
+    "appId": "com.matecheck.desktop",
+    "productName": "MateCheck",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      "www/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "www/assets/icon-512.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "www/assets/icon-512.png",
+      "category": "Game"
+    }
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  }
+}

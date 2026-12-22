@@ -1,4 +1,7 @@
 node_modules/
+desktop/node_modules/
+desktop/dist/
+desktop/www/
 android/app/build/
 android/.gradle/
 .DS_Store

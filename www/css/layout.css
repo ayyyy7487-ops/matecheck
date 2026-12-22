@@ -205,12 +205,29 @@ html[dir="rtl"] .toast {
   }
 
   .grid-2 {
-    grid-template-columns: minmax(320px, 460px) 1fr;
+    grid-template-columns: minmax(340px, 470px) 1fr;
     align-items: start;
     gap: 20px;
   }
 
+  .grid-pro {
+    display: grid;
+    grid-template-columns: minmax(340px, 460px) 1fr;
+    align-items: start;
+    gap: 18px;
+  }
+
   .toast {
     bottom: 24px;
+  }
+}
+
+@media (min-width: 1180px) {
+  .workspace {
+    max-width: 1480px;
+  }
+
+  .grid-pro {
+    grid-template-columns: minmax(360px, 460px) minmax(320px, 1fr) minmax(290px, 360px);
   }
 }

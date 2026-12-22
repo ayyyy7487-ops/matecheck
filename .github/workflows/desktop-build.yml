@@ -1,0 +1,38 @@
+name: Build MateCheck Desktop (Windows EXE)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Sync www into desktop
+        shell: pwsh
+        run: |
+          Copy-Item -Path "www" -Destination "desktop\www" -Recurse -Force
+
+      - name: Install Electron dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Build Windows Installer & Portable EXE
+        working-directory: desktop
+        run: npm run build:win
+
+      - name: Upload Windows EXE Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: matecheck-windows-exe
+          path: |
+            desktop/dist/*.exe

@@ -138,7 +138,21 @@ export const translations = {
     downloadCardBtn: 'تحميل PNG',
     shareCardGenerated: 'تم تجهيز بطاقة المشاركة!',
     reloadAnalyzer: 'إعادة فتح في المحلل',
-    openLichess: 'فتح في Lichess'
+    openLichess: 'فتح في Lichess',
+
+    // Desktop Pro
+    engineDepth: 'عمق المحرك',
+    multiPvLines: 'أفضل 3 تفريعات (Multi-PV)',
+    pasteFenPlaceholder: 'الصق رمز FEN هنا...',
+    loadFenBtn: 'تطبيق FEN',
+    pgnImportExport: 'استيراد / تصدير PGN (مباراة كاملة)',
+    pastePgnPlaceholder: 'الصق نص PGN هنا (مثال: 1. e4 e5 2. Nf3 Nc6)...',
+    loadPgnBtn: 'تحميل PGN',
+    exportPgnBtn: 'نسخ PGN',
+    pgnLoaded: 'تم تحميل {n} نقلة من PGN!',
+    pgnInvalid: 'تعذر قراءة نص PGN.',
+    pgnCopied: 'تم نسخ PGN!',
+    shortcutsHint: 'اختصارات الكمبيوتر: F قلب الرقعة • ←/→ تنقل بالنقلات • Esc إلغاء التحديد'
   },
   en: {
     appSubtitle: 'Chess Referee & Analyzer',
@@ -269,7 +283,21 @@ export const translations = {
     downloadCardBtn: 'Download PNG',
     shareCardGenerated: 'Share card ready!',
     reloadAnalyzer: 'Reload in Analyzer',
-    openLichess: 'Open in Lichess'
+    openLichess: 'Open in Lichess',
+
+    // Desktop Pro
+    engineDepth: 'Engine Depth',
+    multiPvLines: 'Top 3 Engine Lines (Multi-PV)',
+    pasteFenPlaceholder: 'Paste FEN string here...',
+    loadFenBtn: 'Load FEN',
+    pgnImportExport: 'PGN Game Import / Export',
+    pastePgnPlaceholder: 'Paste PGN moves here (e.g. 1. e4 e5 2. Nf3 Nc6)...',
+    loadPgnBtn: 'Load PGN',
+    exportPgnBtn: 'Copy PGN',
+    pgnLoaded: 'Loaded {n} moves from PGN!',
+    pgnInvalid: 'Could not parse PGN.',
+    pgnCopied: 'PGN copied!',
+    shortcutsHint: 'PC Shortcuts: F Flip • ←/→ Step PGN • Esc Clear Selection'
   }
 };
 

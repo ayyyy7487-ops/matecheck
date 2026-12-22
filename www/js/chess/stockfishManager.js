@@ -7,7 +7,8 @@ const STOCKFISH_URLS = [
 
 /**
  * Safe Web Worker lifecycle manager for single-threaded Stockfish.
- * Auto-terminates stale workers, handles load timeouts, and exposes Stop / Re-analyze.
+ * Supports MultiPV (top N lines), configurable depth, auto-termination of stale workers,
+ * timeouts, and Stop / Re-analyze.
  */
 export class StockfishManager {
   constructor() {
@@ -105,55 +106,70 @@ export class StockfishManager {
     this.isBusy = false;
   }
 
-  async analyze(fen, { depth = 13, skillLevel = 20, movetime = 4500, onInfo = null } = {}) {
+  async analyze(fen, { depth = 14, skillLevel = 20, movetime = 5500, multiPv = 1, onInfo = null } = {}) {
     const ready = await this.init();
     if (!ready || !this.worker) {
       throw new Error('ENGINE_UNAVAILABLE');
     }
 
-    // Auto-terminate/stop any previous search
     this.stop();
     this.isBusy = true;
 
     return new Promise((resolve, reject) => {
-      let latestInfo = {
-        depth: 0,
-        nps: 0,
-        scoreType: 'cp',
-        scoreValue: 0,
-        pv: ''
-      };
-
-      const turn = (fen.split(' ')[1] === 'b') ? -1 : 1;
+      const pvMap = new Map();
+      let latestMeta = { depth: 0, nps: 0 };
+      const turn = fen.split(' ')[1] === 'b' ? -1 : 1;
 
       this._timeoutId = setTimeout(() => {
         this.stop();
         reject(new Error('ENGINE_TIMEOUT'));
-      }, movetime + 4000);
+      }, movetime + 5000);
 
       this.worker.onmessage = (e) => {
         const line = typeof e.data === 'string' ? e.data : '';
         if (line.startsWith('info ') && line.includes(' score ')) {
           const depthMatch = line.match(/\bdepth (\d+)/);
           const npsMatch = line.match(/\bnps (\d+)/);
+          const mpvMatch = line.match(/\bmultipv (\d+)/);
           const cpMatch = line.match(/\bscore cp (-?\d+)/);
           const mateMatch = line.match(/\bscore mate (-?\d+)/);
           const pvMatch = line.match(/\bpv (.+)$/);
 
-          if (depthMatch) latestInfo.depth = Number(depthMatch[1]);
-          if (npsMatch) latestInfo.nps = Number(npsMatch[1]);
+          const mpv = mpvMatch ? Number(mpvMatch[1]) : 1;
+          const d = depthMatch ? Number(depthMatch[1]) : latestMeta.depth;
+          const nps = npsMatch ? Number(npsMatch[1]) : latestMeta.nps;
+          latestMeta = { depth: Math.max(latestMeta.depth, d), nps };
+
+          let scoreType = 'cp';
+          let scoreValue = 0;
           if (cpMatch) {
-            latestInfo.scoreType = 'cp';
-            // Normalize score from White's perspective
-            latestInfo.scoreValue = Number(cpMatch[1]) * turn;
+            scoreType = 'cp';
+            scoreValue = Number(cpMatch[1]) * turn;
           } else if (mateMatch) {
-            latestInfo.scoreType = 'mate';
-            latestInfo.scoreValue = Number(mateMatch[1]) * turn;
+            scoreType = 'mate';
+            scoreValue = Number(mateMatch[1]) * turn;
           }
-          if (pvMatch) latestInfo.pv = pvMatch[1].trim();
+
+          const pv = pvMatch ? pvMatch[1].trim() : '';
+          const firstUci = pv.split(/\s+/)[0] || '';
+          const entry = {
+            multipv: mpv,
+            depth: d,
+            nps,
+            scoreType,
+            scoreValue,
+            pv,
+            uci: firstUci,
+            san: firstUci ? uciToSan(fen, firstUci) : '',
+            pvSan: pv ? pvToSanList(fen, pv, 6) : ''
+          };
+          pvMap.set(mpv, entry);
+
+          const primary = pvMap.get(1) || entry;
+          const lines = Array.from(pvMap.values()).sort((a, b) => a.multipv - b.multipv);
 
           if (onInfo) {
-            onInfo({ ...latestInfo });
+            onInfo({ ...primary, lines });
           }
         } else if (line.startsWith('bestmove ')) {
           clearTimeout(this._timeoutId);
@@ -161,15 +177,25 @@ export class StockfishManager {
           const parts = line.split(/\s+/);
           const uci = parts[1] && parts[1] !== '(none)' ? parts[1] : null;
           const san = uci ? uciToSan(fen, uci) : null;
+          const lines = Array.from(pvMap.values()).sort((a, b) => a.multipv - b.multipv);
+          const primary = lines[0] || {
+            depth: latestMeta.depth,
+            nps: latestMeta.nps,
+            scoreType: 'cp',
+            scoreValue: 0,
+            pv: ''
+          };
           resolve({
-            ...latestInfo,
-            uci,
-            san
+            ...primary,
+            uci: uci || primary.uci,
+            san: san || primary.san,
+            lines
           });
         }
       };
 
       this.worker.postMessage(`setoption name Skill Level value ${skillLevel}`);
+      this.worker.postMessage(`setoption name MultiPV value ${Math.max(1, Math.min(3, multiPv))}`);
       this.worker.postMessage('ucinewgame');
       this.worker.postMessage(`position fen ${fen}`);
       this.worker.postMessage(`go depth ${depth} movetime ${movetime}`);
@@ -188,6 +214,28 @@ export function uciToSan(fen, uci) {
     return move ? move.san : uci;
   } catch {
     return uci;
+  }
+}
+
+export function pvToSanList(fen, pv, maxPlies = 6) {
+  if (!pv) return '';
+  try {
+    const chess = new Chess(fen);
+    const tokens = pv.trim().split(/\s+/).slice(0, maxPlies);
+    const out = [];
+    for (const uci of tokens) {
+      if (uci.length < 4) break;
+      const move = chess.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci.length > 4 ? uci[4] : undefined
+      });
+      if (!move) break;
+      out.push(move.san);
+    }
+    return out.join(' ');
+  } catch {
+    return pv;
   }
 }
 
