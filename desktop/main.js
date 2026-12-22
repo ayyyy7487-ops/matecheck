@@ -17,7 +17,7 @@ function createWindow() {
     }
   });
 
-  win.loadFile(path.join(__dirname, 'www', 'index.html'));
+  win.loadFile(path.join(__dirname, 'www', 'index.html'), { query: { pc: '1' } });
 
   // Open Lichess, Chess.com, etc. in the user's default system browser
   win.webContents.setWindowOpenHandler(({ url }) => {

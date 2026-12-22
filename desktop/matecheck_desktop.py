@@ -39,7 +39,7 @@ def main():
     socketserver.TCPServer.allow_reuse_address = True
     httpd = socketserver.TCPServer(('127.0.0.1', 0), handler)
     port = httpd.server_address[1]
-    url = f'http://127.0.0.1:{port}/index.html'
+    url = f'http://127.0.0.1:{port}/index.html?pc=1'
 
     server_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     server_thread.start()

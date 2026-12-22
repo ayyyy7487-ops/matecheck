@@ -152,7 +152,18 @@ export const translations = {
     pgnLoaded: 'تم تحميل {n} نقلة من PGN!',
     pgnInvalid: 'تعذر قراءة نص PGN.',
     pgnCopied: 'تم نسخ PGN!',
-    shortcutsHint: 'اختصارات الكمبيوتر: F قلب الرقعة • ←/→ تنقل بالنقلات • Esc إلغاء التحديد'
+    shortcutsHint: 'اختصارات الكمبيوتر: F قلب الرقعة • ←/→ تنقل بالنقلات • Esc إلغاء التحديد',
+    navPcLab: 'مختبر PC',
+    pcLabTitle: 'مختبر الكمبيوتر والأفخاخ',
+    pcLabDesc: 'إضافات احترافية للكمبيوتر: مدرب الإحداثيات، أشهر الأفخاخ، والمباريات الخالدة.',
+    coordTrainerTitle: 'مدرب الإحداثيات (30 ثانية)',
+    bestScore: 'أفضل نتيجة',
+    scoreLabel: 'النقاط',
+    startDrill: 'ابدأ التحدي',
+    coordDone: 'انتهى الوقت! نتيجتك:',
+    trapsTitle: 'أشهر أفخاخ الشطرنج',
+    immortalsTitle: 'مباريات خالدة للتحليل',
+    copyPgnGoAnalyzer: 'نسخ PGN وفتح المحلل'
   },
   en: {
     appSubtitle: 'Chess Referee & Analyzer',
@@ -297,7 +308,18 @@ export const translations = {
     pgnLoaded: 'Loaded {n} moves from PGN!',
     pgnInvalid: 'Could not parse PGN.',
     pgnCopied: 'PGN copied!',
-    shortcutsHint: 'PC Shortcuts: F Flip • ←/→ Step PGN • Esc Clear Selection'
+    shortcutsHint: 'PC Shortcuts: F Flip • ←/→ Step PGN • Esc Clear Selection',
+    navPcLab: 'PC Lab',
+    pcLabTitle: 'PC Lab & Chess Classics',
+    pcLabDesc: 'Desktop Pro extras: 30s Coordinate Trainer, Famous Traps, and Immortal Games.',
+    coordTrainerTitle: 'Coordinate Trainer (30s)',
+    bestScore: 'Best',
+    scoreLabel: 'Score',
+    startDrill: 'Start Drill',
+    coordDone: 'Time up! Score:',
+    trapsTitle: 'Famous Chess Traps',
+    immortalsTitle: 'Immortal Games',
+    copyPgnGoAnalyzer: 'Copy PGN & Open Analyzer'
   }
 };
 

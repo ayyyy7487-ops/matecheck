@@ -1,26 +1,43 @@
 import { getLang, setLang, t } from './i18n.js';
 import { store } from './store.js';
+import { BOARD_THEMES, applyBoardTheme, getSavedBoardTheme, isSfxEnabled, setSfxEnabled } from './chess/fx.js';
 
-const SECTIONS = [
-  { id: 'analyzer', icon: '♟️', labelKey: 'navAnalyzer', loader: () => import('./sections/analyzer.js') },
-  { id: 'play', icon: '🤖', labelKey: 'navPlay', loader: () => import('./sections/play.js') },
-  { id: 'puzzles', icon: '🧩', labelKey: 'navPuzzles', loader: () => import('./sections/puzzles.js') },
-  { id: 'openings', icon: '📖', labelKey: 'navOpenings', loader: () => import('./sections/openings.js') },
-  { id: 'rules', icon: '⚖️', labelKey: 'navRules', loader: () => import('./sections/rules.js') },
-  { id: 'clock', icon: '⏱️', labelKey: 'navClock', loader: () => import('./sections/clock.js') },
-  { id: 'history', icon: '🏆', labelKey: 'navHistory', loader: () => import('./sections/history.js') }
-];
+function isPcMode() {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('pc') === '1' || navigator.userAgent.includes('Electron') || window.innerWidth >= 1024;
+}
+
+function getSections() {
+  const base = [
+    { id: 'analyzer', icon: '♟️', labelKey: 'navAnalyzer', loader: () => import('./sections/analyzer.js') },
+    { id: 'play', icon: '🤖', labelKey: 'navPlay', loader: () => import('./sections/play.js') },
+    { id: 'puzzles', icon: '🧩', labelKey: 'navPuzzles', loader: () => import('./sections/puzzles.js') },
+    { id: 'openings', icon: '📖', labelKey: 'navOpenings', loader: () => import('./sections/openings.js') },
+    { id: 'rules', icon: '⚖️', labelKey: 'navRules', loader: () => import('./sections/rules.js') }
+  ];
+
+  // On PC/Desktop: remove Clock and replace with PC Lab (Coordinate Trainer, Traps, Immortal Games)
+  if (isPcMode()) {
+    base.push({ id: 'pclab', icon: '🖥️', labelKey: 'navPcLab', loader: () => import('./sections/pcLab.js') });
+  } else {
+    base.push({ id: 'clock', icon: '⏱️', labelKey: 'navClock', loader: () => import('./sections/clock.js') });
+  }
+
+  base.push({ id: 'history', icon: '🏆', labelKey: 'navHistory', loader: () => import('./sections/history.js') });
+  return base;
+}
 
 let cleanupActiveSection = null;
 let deferredInstallPrompt = null;
 
 function renderNav() {
+  const sections = getSections();
   const desktopNav = document.getElementById('desktop-nav');
   const mobileNav = document.getElementById('mobile-nav');
   desktopNav.innerHTML = '';
   mobileNav.innerHTML = '';
 
-  for (const sec of SECTIONS) {
+  for (const sec of sections) {
     for (const target of [desktopNav, mobileNav]) {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -42,10 +59,19 @@ function updateStaticI18n() {
   if (langBtnLabel) {
     langBtnLabel.textContent = getLang() === 'ar' ? 'EN' : 'عربي';
   }
+  const themeSel = document.getElementById('board-theme-select');
+  if (themeSel) {
+    const lang = getLang();
+    Array.from(themeSel.options).forEach((opt) => {
+      const info = BOARD_THEMES[opt.value];
+      if (info) opt.textContent = lang === 'ar' ? info.labelAr : info.labelEn;
+    });
+  }
 }
 
 async function navigate(sectionId) {
-  const sec = SECTIONS.find((s) => s.id === sectionId) || SECTIONS[0];
+  const sections = getSections();
+  const sec = sections.find((s) => s.id === sectionId) || sections[0];
   store.activeSection = sec.id;
   if (window.location.hash !== `#${sec.id}`) {
     window.history.replaceState(null, '', `#${sec.id}`);
@@ -79,7 +105,8 @@ function initUrlParams() {
     store.analyzerCustomEdited = false;
   }
   const hashId = (window.location.hash || '').replace('#', '');
-  if (SECTIONS.some((s) => s.id === hashId)) {
+  const sections = getSections();
+  if (sections.some((s) => s.id === hashId)) {
     store.activeSection = hashId;
   }
 }
@@ -103,9 +130,32 @@ function initPwa() {
   });
 }
 
+function initThemeAndSfx() {
+  const savedTheme = getSavedBoardTheme();
+  applyBoardTheme(savedTheme);
+  const themeSel = document.getElementById('board-theme-select');
+  if (themeSel) {
+    themeSel.value = savedTheme;
+    themeSel.addEventListener('change', (e) => {
+      applyBoardTheme(e.target.value);
+    });
+  }
+
+  const sfxBtn = document.getElementById('sfx-toggle-btn');
+  if (sfxBtn) {
+    sfxBtn.textContent = isSfxEnabled() ? '🔊' : '🔇';
+    sfxBtn.addEventListener('click', () => {
+      const next = !isSfxEnabled();
+      setSfxEnabled(next);
+      sfxBtn.textContent = next ? '🔊' : '🔇';
+    });
+  }
+}
+
 function boot() {
   setLang(getLang());
   initUrlParams();
+  initThemeAndSfx();
   updateStaticI18n();
   initPwa();
 
@@ -117,7 +167,8 @@ function boot() {
 
   window.addEventListener('hashchange', () => {
     const hashId = (window.location.hash || '').replace('#', '');
-    if (SECTIONS.some((s) => s.id === hashId) && hashId !== store.activeSection) {
+    const sections = getSections();
+    if (sections.some((s) => s.id === hashId) && hashId !== store.activeSection) {
       navigate(hashId);
     }
   });
